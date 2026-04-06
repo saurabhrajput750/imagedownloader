@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Growify Digital Image Downloader Tool</title>
+   <link rel="stylesheet" type="text/css" href="/style.css" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.7.1/jszip.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/2.0.5/FileSaver.min.js"></script>
+</head>
+
+<body style="font-family: Arial; text-align:center; margin-top:50px; background:#f5f5f5;">
+
+<!-- 🔐 For Password  -->
+<div id="loginBox">
+  <h2>🔐 Enter Password</h2>
+
+  <input type="password" id="password" placeholder="Enter Password"
+         style="padding:10px; width:250px;" />
+
+  <br><br>
+
+  <button onclick="checkPassword()" style="padding:10px 20px;">
+    Enter
+  </button>
+
+  <p id="error" style="color:red;"></p>
+</div>
+
+
+<!-- Main -->
+<div id="app" style="display:none;">
+
+  <!-- 🏢 LOGO -->
+  <img src="https://growify.in/cdn/shop/files/GIF-Growify-1-loop-count.gif?v=1705403503&width=280%20280w,%20//growify.in/cdn/shop/files/GIF-Growify-1-loop-count.gif?v=1705403503&width=420%20420w" alt="Company Logo"
+       style="width:120px; margin-bottom:10px;" />
+
+  <h1>Growify Digital</h1>
+  <h2>Image Downloader Tool</h2>
+
+  <input id="url" placeholder="Enter Collection URL"
+         style="width:400px; padding:10px;" />
+
+  <br><br>
+
+  <button onclick="startDownload()" style="padding:10px 20px;" class="button type1">
+    Download Images (ZIP)
+  </button>
+
+  <p id="status"></p>
+
+</div>
+
+
+<script>
+/* 🔐 PASSWORD (CHANGE THIS) */
+const correctPassword = "growify@123";
+
+function checkPassword() {
+  const input = document.getElementById("password").value;
+
+  if (input === correctPassword) {
+    document.getElementById("loginBox").style.display = "none";
+    document.getElementById("app").style.display = "block";
+  } else {
+    document.getElementById("error").innerText = "Wrong password!";
+  }
+}
+
+
+/* 🚀 DOWNLOAD FUNCTION */
+async function startDownload() {
+  const inputUrl = document.getElementById("url").value.trim();
+  const status = document.getElementById("status");
+
+  if (!inputUrl) {
+    alert("Enter URL");
+    return;
+  }
+
+  status.innerText = "Fetching products...";
+
+  let zip = new JSZip();
+  let page = 1;
+  let totalImages = 0;
+
+  while (true) {
+    try {
+      let apiUrl = inputUrl + `/products.json?limit=250&page=${page}`;
+      let res = await fetch(apiUrl);
+
+      if (!res.ok) break;
+
+      let data = await res.json();
+      let products = data.products;
+
+      if (!products.length) break;
+
+      for (let product of products) {
+        let folder = zip.folder(product.handle);
+
+        for (let img of product.images) {
+          let imgUrl = img.src.split("?")[0];
+
+          try {
+            let imgRes = await fetch(imgUrl);
+            let blob = await imgRes.blob();
+
+            folder.file(`image_${totalImages}.jpg`, blob);
+            totalImages++;
+
+            status.innerText = `Downloading ${totalImages} images...`;
+
+          } catch (e) {
+            console.log("Image failed:", imgUrl);
+          }
+        }
+      }
+
+      page++;
+
+    } catch (err) {
+      console.log(err);
+      break;
+    }
+  }
+
+  status.innerText = "Creating ZIP...";
+
+  zip.generateAsync({ type: "blob" }).then(function(content) {
+    saveAs(content, "shopify_images.zip");
+    status.innerText = "✅ Done!";
+  });
+}
+</script>
+
+</body>
+<style>
+  /* button style */ 
+.button {
+  height: 50px;
+  width: 150px;
+  border: none;
+  border-radius: 10px;
+  cursor: pointer;
+  position: relative;
+  overflow: hidden;
+  transition: all 0.5s ease-in-out;
+}
+
+.button:hover {
+  box-shadow: .5px .5px 150px #252525;
+}
+
+.type1::after {
+  content: "Thanks";
+  height: 50px;
+  width: 150px;
+  background-color: #008080;
+  color: #fff;
+  position: absolute;
+  top: 0%;
+  left: 0%;
+  transform: translateY(50px);
+  font-size: 12px;
+  font-weight: 200;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.5s ease-in-out;
+}
+
+.type1::before {
+  content: "DOWNLOADING";
+  height: 50px;
+  width: 150px;
+  background-color: #fff;
+  color: #008080;
+  position: absolute;
+  top: 0%;
+  left: 0%;
+  transform: translateY(0px) scale(1.2);
+  font-size: 12px;
+  font-weight: 200;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.5s ease-in-out;
+}
+
+.type1:hover::after {
+  transform: translateY(0) scale(1.2);
+}
+
+.type1:hover::before {
+  transform: translateY(-50px) scale(0) rotate(120deg);
+}
+</style>
+</html>
